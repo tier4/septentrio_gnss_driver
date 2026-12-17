@@ -65,7 +65,7 @@
       delta_u: 0.0
 
     att_offset:
-      heading: 90.0
+      heading: -90.0   # main antenna left, aux antenna right: main-to-aux points right (positive is left)
       pitch: 0.0
       
     ant_type: "Unknown"
@@ -152,22 +152,50 @@
       
     # INS-Specific Parameters
 
+    # AXES: this file and the receiver use different conventions.
+    #
+    #                  ROS (this file)    Septentrio (receiver web interface)
+    #   x              forward            forward
+    #   y              left               right
+    #   z              up                 down
+    #
+    # With use_ros_axis_orientation: true, write ROS values here. The driver converts
+    # them before sending: y and z change sign, theta_x gets +180 deg, and theta_y,
+    # theta_z and att_offset change sign. Do not copy values from the web interface
+    # without converting them.
+    #
+    #                  ROS (this file)         Septentrio (receiver)
+    #   ant_lever_arm  0.181,  0.516, -0.032   0.181, -0.516,  0.032
+    #   poi_lever_arm  -0.90,  0.0,   -1.60    -0.90,  0.0,    1.60
+    #   vsm_lever_arm  0.181,  0.0,    0.195   0.181,  0.0,   -0.195
+    #   theta_x        180                     0
+    #   att_offset     heading -90             heading 90
+    #
+    # theta_x, theta_y, theta_z: how the receiver box is mounted in the vehicle, as fixed
+    # rotations in degrees about x (roll), y (pitch) and z (yaw). Not the vehicle's attitude.
+    #
+    # theta_x: 180 does not mean the receiver is mounted upside down. Its printed axes
+    # are x forward, y right, z down: aligned with Septentrio's vehicle frame (0), but
+    # rotated 180 deg about x from the ROS frame.
+    #
+    # Lever arms are in meters, from the IMU mark on the receiver to the point.
+    # Only sent to the receiver if configure_rx is true; otherwise set them there.
     ins_spatial_config:
       imu_orientation:
-        theta_x: 0.0
+        theta_x: 180.0   # receiver gets 0, see AXES above
         theta_y: 0.0
         theta_z: 0.0
-      poi_to_imu:
-        delta_x: 0.0
+      # Rear differential: behind and below the roof-mounted receiver
+      poi_lever_arm:
+        delta_x: -0.90
         delta_y: 0.0
-        delta_z: 0.0
+        delta_z: -1.60
+      # Main antenna (left), to its mounting base (ARP), from CAD
       ant_lever_arm:
-        x: 0.0
-        y: 0.0
-        z: 0.0
-      # From the receiver's IMU TO the point where the speed is measured (the LiDAR),
-      # x forward, y left, z up: the LiDAR is ahead of and above the receiver.
-      # Only sent to the receiver if configure_rx is true; otherwise set it there.
+        x: 0.181
+        y: 0.516
+        z: -0.032
+      # Point where the speed is measured (the LiDAR), ahead of and above the receiver
       vsm_lever_arm:
         vsm_x: 0.181   # from CAD top view, same forward distance as the main antenna
         vsm_y: 0.0     # from CAD top view
