@@ -34,9 +34,11 @@
 #include "septentrio_gnss_driver/communication/settings.hpp"
 #include "septentrio_gnss_driver/diagnostics/liveness_monitor.hpp"
 #include "septentrio_gnss_driver/diagnostics/rate_bound_status.hpp"
+#include "septentrio_gnss_driver/parsers/sbf_utilities.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
 #include <diagnostic_updater/diagnostic_updater.hpp>
 #include <memory>
@@ -70,6 +72,32 @@ namespace custom_diagnostic_tasks {
             auto it = rate_bound_status_map_.find(topic);
             if (it != rate_bound_status_map_.end())
                 it->second->tick();
+        }
+
+        /**
+         * @brief Ticks a topic carrying an SBF block. Blocks repeating the previous
+         * epoch, e.g., if the Rx outputs a block on several streams, are not
+         * considered for the rate.
+         * @param[in] topic Name of the topic
+         * @param[in] tow Time of week of the block [ms]
+         */
+        void tick_topic(const std::string& topic, uint32_t tow)
+        {
+            if (!settings_->publish_diagnostics)
+                return;
+            std::call_once(initialized_, [this]() { initialize(); });
+            auto it = rate_bound_status_map_.find(topic);
+            if (it == rate_bound_status_map_.end())
+                return;
+            auto [last, is_first] = last_tow_map_.try_emplace(topic, tow);
+            // A TOW that is not available yet does not identify an epoch
+            if (!is_first && validValue(tow) && (last->second == tow))
+            {
+                it->second->count_repeated();
+                return;
+            }
+            last->second = tow;
+            it->second->tick();
         }
 
         void tick_liveness()
@@ -283,6 +311,8 @@ namespace custom_diagnostic_tasks {
         std::unordered_map<std::string,
                            std::unique_ptr<custom_diagnostic_tasks::RateBoundStatus>>
             rate_bound_status_map_;
+        //! Time of week of the latest block per topic
+        std::unordered_map<std::string, uint32_t> last_tow_map_;
         std::unique_ptr<custom_diagnostic_tasks::LivenessMonitor> liveness_monitor_;
         // Declared last: the updaters reference the tasks above
         std::unique_ptr<diagnostic_updater::Updater> pvt_diagnostics_updater_;

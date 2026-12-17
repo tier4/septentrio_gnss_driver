@@ -2269,7 +2269,10 @@ namespace io {
             }
             node_->publishMessage<M>(topic, msg);
 #ifdef ROS2
-            tick_relay_->tick_topic(topic);
+            if constexpr (has_block_header<M>::value)
+                tick_relay_->tick_topic(topic, msg.block_header.tow);
+            else
+                tick_relay_->tick_topic(topic);
 #endif
         } else
         {

@@ -31,6 +31,8 @@
 #pragma once
 
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
+#include <algorithm>
+#include <deque>
 #include <diagnostic_updater/diagnostic_updater.hpp>
 #include <iomanip>
 #include <limits>
@@ -59,12 +61,14 @@ namespace custom_diagnostic_tasks {
     };
 
     /**
-     * \brief Diagnostic task to monitor the interval between events.
+     * \brief Diagnostic task to monitor the rate of events.
      *
-     * This diagnostic task monitors the difference between consecutive events,
-     * and creates corresponding diagnostics. This task categorize observed intervals
-     * into OK/WARN/ERROR according to the value ranges passed via constructor
-     * arguments
+     * This diagnostic task monitors the rate of events averaged over about one
+     * second, and creates corresponding diagnostics. For rates of about 1 Hz and
+     * below, the interval between consecutive events is evaluated. Averaging is
+     * necessary for high rates, since transmission jitter of single messages easily
+     * exceeds their nominal period. This task categorizes the observed rates into
+     * OK/WARN/ERROR according to the value ranges passed via constructor arguments
      */
     class RateBoundStatus : public diagnostic_updater::DiagnosticTask
     {
@@ -149,7 +153,9 @@ namespace custom_diagnostic_tasks {
                         const std::string& name = "rate bound check") :
             DiagnosticTask(name), ok_params_(ok_params), warn_params_(warn_params),
             num_frame_transition_(num_frame_transition),
-            immediate_error_report_(immediate_error_report), zero_seen_(false),
+            immediate_error_report_(immediate_error_report),
+            num_intervals_(std::max<size_t>(
+                1, static_cast<size_t>(ok_params.min_frequency * window_s_))),
             candidate_state_(Stale{}), current_state_(Stale{})
         {
             if (num_frame_transition < 1)
@@ -188,20 +194,23 @@ namespace custom_diagnostic_tasks {
         void tick()
         {
             std::unique_lock<std::mutex> lock(lock_);
-            double stamp = get_now();
+            stamps_.push_back(get_now());
+            if (stamps_.size() > num_intervals_ + 1)
+                stamps_.pop_front();
 
-            if (!previous_frame_timestamp_)
-            {
-                zero_seen_ = true;
-            } else
-            {
-                zero_seen_ = false;
-                double delta = stamp - previous_frame_timestamp_.value();
-                frequency_ = (delta < 10 * std::numeric_limits<double>::epsilon())
-                                 ? std::numeric_limits<double>::infinity()
-                                 : 1. / delta;
-            }
-            previous_frame_timestamp_ = stamp;
+            // The rate is evaluated once the averaging window is filled
+            if (stamps_.size() == num_intervals_ + 1)
+                frequency_ = to_frequency(stamps_.back() - stamps_.front());
+        }
+
+        /**
+         * \brief Counts messages that repeat an already received epoch. They do not
+         * contribute to the rate.
+         */
+        void count_repeated()
+        {
+            std::unique_lock<std::mutex> lock(lock_);
+            ++num_repeated_;
         }
 
         /**
@@ -213,7 +222,7 @@ namespace custom_diagnostic_tasks {
 
             // classify the current observation
             StateHolder frame_result;
-            if (!frequency_ || zero_seen_)
+            if (!frequency_)
             {
                 frame_result.emplace<Stale>();
             } else
@@ -237,18 +246,21 @@ namespace custom_diagnostic_tasks {
             // check the latest update is valid one
             size_t num_frame_skipped = 0;
             bool is_valid_observation = true;
-            if (previous_frame_timestamp_)
+            if (!stamps_.empty())
             {
                 double stamp = get_now();
-                double delta = stamp - previous_frame_timestamp_.value();
-                double freq_from_prev_tick = 1. / delta;
+                double delta = stamp - stamps_.back();
+                // Rate if the next message arrived now and filled the window. The
+                // oldest interval of a filled window would be dropped then.
+                const size_t oldest = (stamps_.size() > num_intervals_) ? 1 : 0;
+                double freq_with_gap = to_frequency(stamp - stamps_[oldest]);
                 // If the latest update too older than warn_params_ criteria,
                 // frame_result fires error
-                if (freq_from_prev_tick < warn_params_.min_frequency)
+                if (freq_with_gap < warn_params_.min_frequency)
                 {
                     frame_result.emplace<Error>();
                     is_valid_observation = false;
-                    frequency_ = freq_from_prev_tick;
+                    frequency_ = freq_with_gap;
                     auto max_frame_period_s = 1. / warn_params_.min_frequency;
                     // Minimum frames to assume skipped if 'tick' calls occur at
                     // 'warn_params_.min_frequency'.
@@ -320,6 +332,10 @@ namespace custom_diagnostic_tasks {
             ss.str(""); // reset contents
             ss << num_frame_transition_;
             stat.add("Observed frames transition threshold", ss.str());
+
+            ss.str(""); // reset contents
+            ss << num_repeated_;
+            stat.add("Repeated messages", ss.str());
         }
 
     protected:
@@ -327,9 +343,15 @@ namespace custom_diagnostic_tasks {
         RateBoundStatusParam warn_params_;
         size_t num_frame_transition_;
         bool immediate_error_report_;
-        bool zero_seen_;
+        //! Duration [s] to average the rate over
+        static constexpr double window_s_ = 1.0;
+        //! Number of intervals to average the rate over
+        size_t num_intervals_;
+        //! Number of messages repeating an already received epoch
+        size_t num_repeated_ = 0;
         std::optional<double> frequency_;
-        std::optional<double> previous_frame_timestamp_;
+        //! Times of the latest events, at most num_intervals_ + 1
+        std::deque<double> stamps_;
         std::mutex lock_;
 
         StateHolder candidate_state_;
@@ -338,6 +360,14 @@ namespace custom_diagnostic_tasks {
         std::shared_ptr<rclcpp::Clock> clock_;
 
         inline double get_now() { return clock_->now().seconds(); }
+
+        //! Rate for num_intervals_ within the given duration [s]
+        double to_frequency(double duration) const
+        {
+            return (duration < 10 * std::numeric_limits<double>::epsilon())
+                       ? std::numeric_limits<double>::infinity()
+                       : static_cast<double>(num_intervals_) / duration;
+        }
 
         static unsigned char get_level(const StateHolder& state)
         {

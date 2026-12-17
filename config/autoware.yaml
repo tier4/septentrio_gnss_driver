@@ -204,9 +204,11 @@
     activate_debug_log: false
 
     # liveness and topic rate diagnostics (active if publish.diagnostics is true)
-    # Limits are periods between two messages. The Rx streams are configured on the
-    # Rx itself (configure_rx: false), so they have to match the Rx, not
-    # polling_period: PVT blocks are output every 500 ms, INS blocks every 10 ms.
+    # Limits are periods between two epochs, averaged over about 1 s. The Rx streams
+    # are configured on the Rx itself (configure_rx: false), so they have to match the
+    # Rx, not polling_period: PVT blocks are output every 500 ms, INS blocks every
+    # 10 ms. SBF blocks repeating an epoch are not counted, since the Rx sends every
+    # block twice (see "Repeated messages" in the diagnostics).
     diagnostics:
       rate_bound_status:
         pvt: # pvtgeodetic, pvtcartesian, poscovgeodetic, poscovcartesian
@@ -216,15 +218,13 @@
           period_warn:
             min_ms: 400
             max_ms: 600
-        rest: # all other topics
-          period_ok:
-            min_ms: 5
-            max_ms: 20
-          period_warn:
-            min_ms: 1
-            max_ms: 50
+        rest: # all other topics, set for INSNavGeod at 100 Hz
+          period_ok: # 91 Hz to 111 Hz
+            min_ms: 9
+            max_ms: 11
+          period_warn: # 77 Hz to 125 Hz
+            min_ms: 8
+            max_ms: 13
       monitor_topics:
-        # Enable once the Rx no longer sends every block twice, otherwise the rate
-        # is reported as out of range permanently.
-        pvtgeodetic: false
-        insnavgeod: false
+        insnavgeod: true   # INS solution, used by Autoware
+        pvtgeodetic: false # GNSS only solution
