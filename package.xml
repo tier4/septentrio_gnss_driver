@@ -40,6 +40,7 @@
   <exec_depend condition="$ROS_VERSION == 1">message_runtime</exec_depend>
   
   <depend>diagnostic_msgs</depend>
+  <depend condition="$ROS_VERSION == 2">diagnostic_updater</depend>
   <depend>nmea_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>

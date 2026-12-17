@@ -217,6 +217,9 @@ namespace io {
             log_level::DEBUG,
             "Started timer for calling connect() method until connection succeeds");
 
+        // Before connecting, so that an Rx that cannot be reached is reported
+        telegramHandler_.startMonitoring();
+
         initializedIo_ = initializeIo();
         if (initializedIo_ && manager_)
         {

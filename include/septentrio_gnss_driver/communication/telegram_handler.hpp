@@ -148,6 +148,9 @@ namespace io {
 
         ~TelegramHandler() { abandonSemaphores(); }
 
+        //! Starts monitoring liveness and topic rates
+        void startMonitoring() { messageHandler_.startMonitoring(); }
+
         void clearSemaphores()
         {
             cdSemaphore_.notify();

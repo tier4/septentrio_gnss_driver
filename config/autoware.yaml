@@ -202,3 +202,29 @@
     # logger
 
     activate_debug_log: false
+
+    # liveness and topic rate diagnostics (active if publish.diagnostics is true)
+    # Limits are periods between two messages. The Rx streams are configured on the
+    # Rx itself (configure_rx: false), so they have to match the Rx, not
+    # polling_period: PVT blocks are output every 500 ms, INS blocks every 10 ms.
+    diagnostics:
+      rate_bound_status:
+        pvt: # pvtgeodetic, pvtcartesian, poscovgeodetic, poscovcartesian
+          period_ok:
+            min_ms: 450
+            max_ms: 550
+          period_warn:
+            min_ms: 400
+            max_ms: 600
+        rest: # all other topics
+          period_ok:
+            min_ms: 5
+            max_ms: 20
+          period_warn:
+            min_ms: 1
+            max_ms: 50
+      monitor_topics:
+        # Enable once the Rx no longer sends every block twice, otherwise the rate
+        # is reported as out of range permanently.
+        pvtgeodetic: false
+        insnavgeod: false

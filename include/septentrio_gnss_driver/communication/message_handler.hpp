@@ -62,6 +62,7 @@
 #include <cassert> // for assert
 #include <cstddef>
 #include <map>
+#include <memory>
 #include <sstream>
 // Boost includes
 #include <boost/call_traits.hpp>
@@ -71,6 +72,7 @@
 // ROSaic includes
 #ifdef ROS2
 #include <septentrio_gnss_driver/abstraction/typedefs.hpp>
+#include <septentrio_gnss_driver/diagnostics/tick_relay.hpp>
 #endif
 #ifdef ROS1
 #include <septentrio_gnss_driver/abstraction/typedefs_ros1.hpp>
@@ -150,6 +152,19 @@ namespace io {
         MessageHandler(ROSaicNodeBase* node) :
             node_(node), settings_(node->settings()), unix_time_(0)
         {
+#ifdef ROS2
+            tick_relay_ = std::make_unique<custom_diagnostic_tasks::TickRelay>(node);
+#endif
+        }
+
+        /**
+         * @brief Starts monitoring liveness and topic rates (ROS 2 only)
+         */
+        void startMonitoring()
+        {
+#ifdef ROS2
+            tick_relay_->start();
+#endif
         }
 
         void setLeapSeconds()
@@ -213,6 +228,26 @@ namespace io {
          * @brief Pointer to settings struct
          */
         Settings* settings_;
+
+        /**
+         * @brief Name for a diagnostic status
+         * @param[in] name Name of the monitored item
+         */
+        [[nodiscard]] std::string diagnosticName(const std::string& name) const
+        {
+#ifdef ROS2
+            return std::string(node_->get_fully_qualified_name()) + ": " + name;
+#else
+            return "septentrio_driver: " + name;
+#endif
+        }
+
+#ifdef ROS2
+        /**
+         * @brief Relays ticks to the liveness and topic rate monitors
+         */
+        std::unique_ptr<custom_diagnostic_tasks::TickRelay> tick_relay_;
+#endif
 
         /**
          * @brief Map of NMEA messgae IDs and uint8_t

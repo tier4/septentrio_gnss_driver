@@ -168,6 +168,7 @@ elseif(ament_cmake_FOUND)
   find_package(rclcpp_components REQUIRED)
   find_package(rosidl_default_generators REQUIRED)
   find_package(diagnostic_msgs REQUIRED)
+  find_package(diagnostic_updater REQUIRED)
   find_package(nmea_msgs REQUIRED)
   find_package(sensor_msgs REQUIRED)
   find_package(std_msgs REQUIRED)
@@ -219,6 +220,7 @@ elseif(ament_cmake_FOUND)
     rclcpp
     rclcpp_components
     diagnostic_msgs
+    diagnostic_updater
     nmea_msgs
     sensor_msgs
     std_msgs
@@ -263,6 +265,7 @@ elseif(ament_cmake_FOUND)
     ${nav_msgs_TARGETS}
     ${nmea_msgs_TARGETS}
     ${sensor_msgs_TARGETS}
+    diagnostic_updater::diagnostic_updater
     rclcpp::rclcpp
     rclcpp_components::component
     rclcpp_components::component_manager
