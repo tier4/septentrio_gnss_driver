@@ -14,28 +14,43 @@ os.environ['RCUTILS_CONSOLE_OUTPUT_FORMAT'] = '{time}: [{name}] [{severity}]\t{m
 # Start as component:
 
 def generate_launch_description():
+    namespace = LaunchConfiguration('namespace')
+    namespaced_remaps = [
+        ('/diagnostics', 'diagnostics')
+    ]
+    arg_namespace = DeclareLaunchArgument(
+        'namespace',
+        default_value=TextSubstitution(text='septentrio'))
 
     tf_imu = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
+        namespace=namespace,
+        remappings=namespaced_remaps,
         arguments = "--x 0 --y 0 --z 0 --roll 0 --pitch 0 --yaw 0 --frame-id base_link --child-frame-id imu".split(' ')
     )
 
     tf_gnss = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
+        namespace=namespace,
+        remappings=namespaced_remaps,
         arguments = "--x 0 --y 0 --z 0 --roll 0 --pitch 0 --yaw 0 --frame-id imu --child-frame-id gnss".split(' ')
     )
 
     tf_vsm = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
+        namespace=namespace,
+        remappings=namespaced_remaps,
         arguments = "--x 0 --y 0 --z 0 --roll 0 --pitch 0 --yaw 0 --frame-id imu --child-frame-id vsm".split(' ')
     )
 
     tf_aux1 = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
+        namespace=namespace,
+        remappings=namespaced_remaps,
         arguments = "--x 0 --y -1 --z 0 --roll 0 --pitch 0 --yaw 0 --frame-id imu --child-frame-id aux1".split(' ')
     )
 
@@ -51,8 +66,10 @@ def generate_launch_description():
             package='septentrio_gnss_driver',
             executable='septentrio_gnss_driver_node',
             name='septentrio_gnss_driver',
+            namespace=namespace,
             emulate_tty=True,
+            remappings=namespaced_remaps,
             sigterm_timeout = '20',
             parameters=[LaunchConfiguration(name_arg_file_path)])
 
-    return launch.LaunchDescription([arg_file_name, arg_file_path, node, tf_imu, tf_gnss, tf_vsm, tf_aux1])
+    return launch.LaunchDescription([arg_namespace, arg_file_name, arg_file_path, node, tf_imu, tf_gnss, tf_vsm, tf_aux1])
