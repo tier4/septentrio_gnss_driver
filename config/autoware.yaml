@@ -220,7 +220,7 @@
         variances: [0.0625, 0.0625, 0.0625]
       ip_server:
         id: "IPS1"                     # IP server configured on the receiver
-        port: 0                        # TODO: TCP port of that IP server on the receiver
+        port: 28787                    # IPS1 = TCP 2-Way server on port 28787 (receiver web UI)
         keep_open: true
       serial:
         port: ""
