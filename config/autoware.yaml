@@ -166,7 +166,7 @@
     #
     #                  ROS (this file)         Septentrio (receiver)
     #   ant_lever_arm  0.181,  0.516, -0.032   0.181, -0.516,  0.032
-    #   poi_lever_arm  -0.90,  0.0,   -1.60    -0.90,  0.0,    1.60
+    #   poi_lever_arm  -0.70,  0.0,   -1.60    -0.70,  0.0,    1.60
     #   vsm_lever_arm  0.181,  0.0,    0.195   0.181,  0.0,   -0.195
     #   theta_x        180                     0
     #   att_offset     heading -90             heading 90
@@ -185,9 +185,10 @@
         theta_x: 180.0   # receiver gets 0, see AXES above
         theta_y: 0.0
         theta_z: 0.0
-      # Rear differential: behind and below the roof-mounted receiver
+      # Rear axle: behind and below the roof-mounted receiver. x estimated from a side photo
+      # (+/-0.02 m), not yet checked with a tape
       poi_lever_arm:
-        delta_x: -0.90
+        delta_x: -0.70
         delta_y: 0.0
         delta_z: -1.60
       # Main antenna (left), to its mounting base (ARP), from CAD
