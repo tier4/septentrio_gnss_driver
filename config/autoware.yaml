@@ -166,7 +166,7 @@
     #
     #                  ROS (this file)         Septentrio (receiver)
     #   ant_lever_arm  0.181,  0.516, -0.032   0.181, -0.516,  0.032
-    #   poi_lever_arm  -0.70,  0.0,   -1.60    -0.70,  0.0,    1.60
+    #   poi_lever_arm  -0.70,  0.0,   -1.494   -0.70,  0.0,    1.494
     #   vsm_lever_arm  0.181,  0.0,    0.195   0.181,  0.0,   -0.195
     #   theta_x        180                     0
     #   att_offset     heading -90             heading 90
@@ -185,18 +185,21 @@
         theta_x: 180.0   # receiver gets 0, see AXES above
         theta_y: 0.0
         theta_z: 0.0
-      # Rear axle: behind and below the roof-mounted receiver. x estimated from a side photo
-      # (+/-0.02 m), not yet checked with a tape
+      # Rear axle centre: behind and below the roof-mounted receiver. x from CAD and
+      # photogrammetry (+/-0.02 m), z from CAD (wheel radius 0.383 m). Not yet checked with
+      # a tape. Set on the receiver on 2026-12-25, together with the vehicle constraint
+      # point (setVehicleInfo, same point), which this driver does not configure.
       poi_lever_arm:
         delta_x: -0.70
         delta_y: 0.0
-        delta_z: -1.60
+        delta_z: -1.494
       # Main antenna (left), to its mounting base (ARP), from CAD
       ant_lever_arm:
         x: 0.181
         y: 0.516
         z: -0.032
-      # Point where the speed is measured (the LiDAR), ahead of and above the receiver
+      # Point where the speed is measured: the LiDAR, because twist_vsm is LiDAR odometry.
+      # Ahead of and above the receiver. Set on the receiver on 2026-12-25
       vsm_lever_arm:
         vsm_x: 0.181   # from CAD top view, same forward distance as the main antenna
         vsm_y: 0.0     # from CAD top view
